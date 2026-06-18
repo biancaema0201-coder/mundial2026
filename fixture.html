@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIFA World Cup 2026 - Fixture Pro Visual</title>
+    <style>
+        :root {
+            --bg: linear-gradient(135deg, #060b19 0%, #0c1428 100%);
+            --card: rgba(18, 28, 49, 0.85);
+            --border: rgba(255, 255, 255, 0.08);
+            --blue: #0052ff;
+            --green: #00e676;
+            --text: #ffffff;
+            --muted: #8e9eaf;
+            --gold: #ffd700;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+        header { text-align: center; margin-bottom: 30px; }
+        header h1 { font-size: 2.5rem; text-transform: uppercase; background: linear-gradient(90deg, #ff2a54, var(--blue), var(--green)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 30px; }
+        .tab-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 12px 25px; border-radius: 50px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .tab-btn.active, .tab-btn:hover { background: var(--blue); box-shadow: 0 0 15px rgba(0, 82, 255, 0.4); border-color: transparent; }
+        .tab-content { display: none; max-width: 1400px; margin: 0 auto; }
+        .tab-content.active { display: block; }
+        .groups-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+        .group-card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 20px; margin-bottom: 15px; }
+        .group-header { font-size: 1.3rem; font-weight: bold; color: var(--green); margin-bottom: 15px; border-bottom: 1px solid rgba(0, 230, 118, 0.2); padding-bottom: 5px; }
+        .match { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 0.9rem; }
+        .team { flex: 1; display: flex; align-items: center; gap: 8px; }
+        .team.right { justify-content: flex-end; text-align: right; }
+        .flag { width: 24px; height: 16px; object-fit: cover; border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+        .score-box { display: flex; align-items: center; gap: 4px; }
+        .score-input { width: 35px; height: 30px; text-align: center; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); color: var(--text); font-weight: bold; border-radius: 6px; outline: none; }
+        .score-input:focus { border-color: var(--blue); }
+        .vs { font-size: 0.7rem; color: var(--muted); font-weight: bold; }
+        .bracket-wrapper { display: flex; gap: 20px; overflow-x: auto; padding: 10px 0; }
+        .bracket-column { display: flex; flex-direction: column; justify-content: space-around; min-width: 280px; gap: 10px; }
+        .bracket-column h3 { text-align: center; font-size: 1rem; color: var(--blue); text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 10px; }
+        .team-display { font-weight: 500; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .floating-actions { position: fixed; bottom: 25px; right: 25px; z-index: 100; }
+        .save-btn { background: linear-gradient(90deg, var(--green), #00b0ff); color: #040814; font-weight: bold; border: none; padding: 15px 35px; border-radius: 50px; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 230, 118, 0.3); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>World Cup 2026</h1>
+        <p>Fixture Automático Desbloqueado • Banderas en Alta Definición</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab('fase-grupos')">Fase de Grupos</button>
+        <button class="tab-btn" onclick="openTab('fase-eliminatoria')">Fase Final Completa</button>
+    </div>
+
+    <div id="fase-grupos" class="tab-content active">
+        <div class="groups-grid" id="groups-container"></div>
+    </div>
+
+    <div id="fase-eliminatoria" class="tab-content">
+        <div class="bracket-wrapper" id="bracket-container"></div>
+    </div>
+
+    <div class="floating-actions">
+        <button class="save-btn" onclick="saveScores()">💾 Guardar Todo</button>
+    </div>
+
+    <script>
+        // Datos organizados con nombre de país y su código de bandera (ISO 2 letras)
+        const groupsData = {
+            A: [{n: "México", c: "mx"}, {n: "Sudáfrica", c: "za"}, {n: "Corea S.", c: "kr"}, {n: "Chequia", c: "cz"}],
+            B: [{n: "Canadá", c: "ca"}, {n: "Bosnia", c: "ba"}, {n: "Catar", c: "qa"}, {n: "Suiza", c: "ch"}],
+            C: [{n: "Brasil", c: "br"}, {n: "Marruecos", c: "ma"}, {n: "Haití", c: "ht"}, {n: "Escocia", c: "gb-sct"}],
+            D: [{n: "EE.UU.", c: "us"}, {n: "Paraguay", c: "py"}, {n: "Australia", c: "au"}, {n: "Turquía", c: "tr"}],
+            E: [{n: "Alemania", c: "de"}, {n: "Curazao", c: "cw"}, {n: "C. Marfil", c: "ci"}, {n: "Ecuador", c: "ec"}],
+            F: [{n: "P. Bajos", c: "nl"}, {n: "Japón", c: "jp"}, {n: "Suecia", c: "se"}, {n: "Túnez", c: "tn"}],
+            G: [{n: "Bélgica", c: "be"}, {n: "Egipto", c: "eg"}, {n: "Irán", c: "ir"}, {n: "N. Zelanda", c: "nz"}],
+            H: [{n: "España", c: "es"}, {n: "Cabo Verde", c: "cv"}, {n: "Arabia S.", c: "sa"}, {n: "Uruguay", c: "uy"}],
+            I: [{n: "Francia", c: "fr"}, {n: "Senegal", c: "sn"}, {n: "Irak", c: "iq"}, {n: "Noruega", c: "no"}],
+            J: [{n: "Argentina", c: "ar"}, {n: "Argelia", c: "dz"}, {n: "Austria", c: "at"}, {n: "Jordania", c: "jo"}],
+            K: [{n: "Portugal", c: "pt"}, {n: "RD Congo", c: "cd"}, {n: "Uzbekistán", c: "uz"}, {n: "Colombia", c: "co"}],
+            L: [{n: "Inglaterra", c: "gb-eng"}, {n: "Croacia", c: "hr"}, {n: "Ghana", c: "gh"}, {n: "Panamá", c: "pa"}]
+        };
+
+        const realScores = {
+            "gA-m1-t1": 2, "gA-m1-t2": 0, "gA-m2-t1": 2, "gA-m2-t2": 1, "gA-m3-t1": 1, "gA-m3-t2": 0,
+            "gB-m1-t1": 1, "gB-m1-t2": 1, "gB-m2-t1": 1, "gB-m2-t2": 1,
+            "gC-m1-t1": 1, "gC-m1-t2": 1, "gC-m2-t1": 0, "gC-m2-t2": 1,
+            "gD-m1-t1": 4, "gD-m1-t2": 1, "gD-m2-t1": 2, "gD-m2-t2": 0,
+            "gE-m1-t1": 7, "gE-m1-t2": 1, "gE-m2-t1": 1, "gE-m2-t2": 0,
+            "gF-m1-t1": 2, "gF-m1-t2": 2, "gF-m2-t1": 5, "gF-m2-t2": 1,
+            "gG-m1-t1": 1, "gG-m1-t2": 1, "gG-m2-t1": 2, "gG-m2-t2": 2,
+            "gH-m1-t1": 0, "gH-m1-t2": 0, "gH-m2-t1": 1, "gH-m2-t2": 1,
+            "gI-m1-t1": 3, "gI-m1-t2": 1, "gI-m2-t1": 1, "gI-m2-t2": 4,
+            "gJ-m1-t1": 3, "gJ-m1-t2": 1, "gJ-m2-t1": 2, "gJ-m2-t2": 1,
+            "gK-m1-t1": 1, "gK-m1-t2": 1, "gK-m2-t1": 1, "gK-m2-t2": 2,
+            "gL-m1-t1": 2, "gL-m1-t2": 1, "gL-m2-t1": 1, "gL-m2-t2": 1
+        };
+
+        const bracketConfig = [
+            { name: "16avos de Final", prefix: "r32", matches: 16, nextPrefix: "r16" },
+            { name: "8vos de Final", prefix: "r16", matches: 8, nextPrefix: "q4" },
+            { name: "4tos de Final", prefix: "q4", matches: 4, nextPrefix: "semi" },
+            { name: "Semifinal", prefix: "semi", matches: 2, nextPrefix: "final" },
+            { name: "Gran Final", prefix: "final", matches: 1, nextPrefix: "winner" }
+        ];
+
+        // Render de Grupos con imágenes reales de banderas
+        const groupsContainer = document.getElementById('groups-container');
+        Object.keys(groupsData).forEach(letter => {
+            const teams = groupsData[letter];
+            const fixtures = [[0, 1], [2, 3], [3, 1], [0, 2], [3, 0], [1, 2]];
+            
+            let cardHtml = `<div class="group-card"><div class="group-header">Grupo ${letter}</div>`;
+            fixtures.forEach((match, index) => {
+                const id = `g${letter}-m${index+1}`;
+                const val1 = realScores[`${id}-t1`] !== undefined ? realScores[`${id}-t1`] : "";
+                const val2 = realScores[`${id}-t2`] !== undefined ? realScores[`${id}-t2`] : "";
+
+                const t1 = teams[match[0]];
+                const t2 = teams[match[1]];
+
+                cardHtml += `
+                    <div class="match">
+                        <div class="team">
+                            <img class="flag" src="https://flagcdn.com/w40/${t1.c}.png" onerror="this.style.display='none'">
+                            <span class="team-name">${t1.n}</span>
+                        </div>
+                        <div class="score-box">
+                            <input type="number" class="score-input" id="${id}-t1" value="${val1}" oninput="updateBracket()">
+                            <span class="vs">vs</span>
+                            <input type="number" class="score-input" id="${id}-t2" value="${val2}" oninput="updateBracket()">
+                        </div>
+                        <div class="team right">
+                            <span class="team-name">${t2.n}</span>
+                            <img class="flag" src="https://flagcdn.com/w40/${t2.c}.png" onerror="this.style.display='none'">
+                        </div>
+                    </div>`;
+            });
+            cardHtml += `</div>`;
+            groupsContainer.innerHTML += cardHtml;
+        });
+
+        // Render de llaves
+        const bracketContainer = document.getElementById('bracket-container');
+        bracketConfig.forEach((round) => {
+            let colHtml = `<div class="bracket-column"><h3>${round.name}</h3>`;
+            for (let i = 1; i <= round.matches; i++) {
+                const isFinal = round.prefix === 'final';
+                let defaultNameA = isFinal ? "👑 Finalista 1" : (round.prefix === 'r32' ? `Clasificado ${2*i-1}` : `Ganador 16avos ${i}`);
+                let defaultNameB = isFinal ? "👑 Finalista 2" : (round.prefix === 'r32' ? `Clasificado ${2*i}` : `Ganador 16avos ${i}`);
+                
+                if(round.prefix === 'q4') { defaultNameA = `Ganador 8vos ${2*i-1}`; defaultNameB = `Ganador 8vos ${2*i}`; }
+                if(round.prefix === 'semi') { defaultNameA = `Ganador 4tos ${2*i-1}`; defaultNameB = `Ganador 4tos ${2*i}`; }
+
+                colHtml += `
+                    <div class="group-card" style="padding: 15px; margin-bottom: 8px; ${isFinal ? 'border: 1px solid var(--gold);' : ''}">
+                        <div class="match" style="margin-bottom: 8px;">
+                            <span class="team-display" id="label-${round.prefix}-m${i}-t1">${defaultNameA}</span>
+                            <input type="number" class="score-input" id="${round.prefix}-m${i}-t1" oninput="updateBracket()">
+                        </div>
+                        <div class="match" style="margin-bottom: 0;">
+                            <span class="team-display" id="label-${round.prefix}-m${i}-t2">${defaultNameB}</span>
+                            <input type="number" class="score-input" id="${round.prefix}-m${i}-t2" oninput="updateBracket()">
+                        </div>
+                    </div>`;
+            }
+            colHtml += `</div>`;
+            bracketContainer.innerHTML += colHtml;
+        });
+
+        function updateBracket() {
+            bracketConfig.forEach((round) => {
+                if (round.prefix === 'winner') return;
+                for (let i = 1; i <= round.matches; i++) {
+                    const s1 = document.getElementById(`${round.prefix}-m${i}-t1`).value;
+                    const s2 = document.getElementById(`${round.prefix}-m${i}-t2`).value;
+                    const nameA = document.getElementById(`label-${round.prefix}-m${i}-t1`).innerText;
+                    const nameB = document.getElementById(`label-${round.prefix}-m${i}-t2`).innerText;
+                    
+                    let ganador = "";
+                    if (s1 !== "" && s2 !== "") {
+                        if (parseInt(s1) > parseInt(s2)) ganador = nameA;
+                        else if (parseInt(s2) > parseInt(s1)) ganador = nameB;
+                        else ganador = `${nameA} (P)`;
+                    }
+                    if (ganador && round.nextPrefix !== 'winner') {
+                        const nextMatchNum = Math.ceil(i / 2);
+                        const nextTeamSlot = (i % 2 !== 0) ? 't1' : 't2';
+                        const targetLabel = document.getElementById(`label-${round.nextPrefix}-m${nextMatchNum}-${nextTeamSlot}`);
+                        if (targetLabel) targetLabel.innerText = ganador;
+                    }
+                }
+            });
+        }
+
+        function openTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        function saveScores() {
+            const data = {};
+            document.querySelectorAll('.score-input').forEach(input => data[input.id] = input.value);
+            document.querySelectorAll('.team-display').forEach(span => data[span.id] = span.innerText);
+            localStorage.setItem('wc2026_img_flags', JSON.stringify(data));
+            alert('✨ ¡Todo guardado con las imágenes de las banderas fijas!');
+        }
+
+        window.onload = function() {
+            const saved = localStorage.getItem('wc2026_img_flags');
+            if (saved) {
+                const data = JSON.parse(saved);
+                Object.keys(data).forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        if (el.tagName === 'INPUT') el.value = data[id];
+                        else el.innerText = data[id];
+                    }
+                });
+            }
+            updateBracket();
+        }
+    </script>
+</body>
+</html>
